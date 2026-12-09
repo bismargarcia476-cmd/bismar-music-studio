@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'BismarMusicStudio_Android_Starter_v0.2_FUNCTIONAL.zip'
+      - 'BismarMusicStudio_Android_Starter_v0.2_FUNCTIONAL(2) (1).zip'
       - '.github/workflows/main.yml'
 
 permissions:
@@ -20,7 +20,7 @@ jobs:
       - name: Descargar repositorio
         uses: actions/checkout@v4
 
-      - name: Preparar Java 17
+      - name: Preparar Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -31,49 +31,34 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Comprobar archivo del proyecto
+      - name: Comprobar ZIP
         run: |
-          ZIP_FILE="BismarMusicStudio_Android_Starter_v0.2_FUNCTIONAL.zip"
-          if [ ! -f "$ZIP_FILE" ]; then
-            echo "ERROR: No se encontró el proyecto ULTRA."
-            exit 1
-          fi
+          ZIP_FILE="BismarMusicStudio_Android_Starter_v0.2_FUNCTIONAL(2) (1).zip"
+          test -f "$ZIP_FILE" || { echo "No se encontró el ZIP"; exit 1; }
+          mkdir proyecto
+          unzip -q "$ZIP_FILE" -d proyecto
 
-      - name: Extraer proyecto ULTRA
-        run: |
-          mkdir -p proyecto
-          unzip -q BismarMusicStudio_Android_Starter_v0.2_FUNCTIONAL.zip -d proyecto
-
-      - name: Verificar proyecto Android
+      - name: Verificar proyecto
         run: |
           SETTINGS=$(find proyecto -name settings.gradle.kts -print -quit)
-          if [ -z "$SETTINGS" ]; then
-            echo "ERROR: Falta settings.gradle.kts"
-            exit 1
-          fi
-
+          test -n "$SETTINGS" || { echo "No se encontró settings.gradle.kts"; exit 1; }
           PROJECT_DIR=$(dirname "$SETTINGS")
           test -f "$PROJECT_DIR/app/build.gradle.kts"
-          test -f "$PROJECT_DIR/app/src/main/AndroidManifest.xml"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-      - name: Compilar aplicación
+      - name: Compilar APK
         run: |
           cd "$PROJECT_DIR"
           gradle --no-daemon clean assembleDebug
 
-      - name: Comprobar APK
+      - name: Guardar APK
         run: |
           APK=$(find "$PROJECT_DIR/app/build/outputs/apk/debug" -name '*.apk' -print -quit)
-          if [ -z "$APK" ]; then
-            echo "ERROR: No se generó el APK."
-            exit 1
-          fi
-          echo "APK generado: $APK"
-          mkdir -p "$GITHUB_WORKSPACE/apk-final"
-          cp "$APK" "$GITHUB_WORKSPACE/apk-final/B-Music-Studio-Ultra-1.0.apk"
+          test -n "$APK" || { echo "No se generó el APK"; exit 1; }
+          mkdir -p apk-final
+          cp "$APK" apk-final/B-Music-Studio-Ultra-1.0.apk
 
-      - name: Guardar APK descargable
+      - name: Publicar APK
         uses: actions/upload-artifact@v4
         with:
           name: B-MUSIC-STUDIO-ULTRA-1.0
