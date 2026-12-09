@@ -1,0 +1,81 @@
+
+name: B MUSIC STUDIO ULTRA 1.0
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'BismarMusicStudio_Android_Starter_v0.2_FUNCTIONAL.zip'
+      - '.github/workflows/main.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Construir APK ULTRA 1.0
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Preparar Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Preparar Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Comprobar archivo del proyecto
+        run: |
+          ZIP_FILE="BismarMusicStudio_Android_Starter_v0.2_FUNCTIONAL.zip"
+          if [ ! -f "$ZIP_FILE" ]; then
+            echo "ERROR: No se encontró el proyecto ULTRA."
+            exit 1
+          fi
+
+      - name: Extraer proyecto ULTRA
+        run: |
+          mkdir -p proyecto
+          unzip -q BismarMusicStudio_Android_Starter_v0.2_FUNCTIONAL.zip -d proyecto
+
+      - name: Verificar proyecto Android
+        run: |
+          SETTINGS=$(find proyecto -name settings.gradle.kts -print -quit)
+          if [ -z "$SETTINGS" ]; then
+            echo "ERROR: Falta settings.gradle.kts"
+            exit 1
+          fi
+
+          PROJECT_DIR=$(dirname "$SETTINGS")
+          test -f "$PROJECT_DIR/app/build.gradle.kts"
+          test -f "$PROJECT_DIR/app/src/main/AndroidManifest.xml"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+      - name: Compilar aplicación
+        run: |
+          cd "$PROJECT_DIR"
+          gradle --no-daemon clean assembleDebug
+
+      - name: Comprobar APK
+        run: |
+          APK=$(find "$PROJECT_DIR/app/build/outputs/apk/debug" -name '*.apk' -print -quit)
+          if [ -z "$APK" ]; then
+            echo "ERROR: No se generó el APK."
+            exit 1
+          fi
+          echo "APK generado: $APK"
+          mkdir -p "$GITHUB_WORKSPACE/apk-final"
+          cp "$APK" "$GITHUB_WORKSPACE/apk-final/B-Music-Studio-Ultra-1.0.apk"
+
+      - name: Guardar APK descargable
+        uses: actions/upload-artifact@v4
+        with:
+          name: B-MUSIC-STUDIO-ULTRA-1.0
+          path: apk-final/B-Music-Studio-Ultra-1.0.apk
+          if-no-files-found: error
