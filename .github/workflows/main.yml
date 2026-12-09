@@ -1,0 +1,66 @@
+
+name: B MUSIC STUDIO ULTRA 1.0
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'BismarMusicStudio_Android_Starter_v0.2_FUNCTIONAL(2) (1).zip'
+      - '.github/workflows/main.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Construir APK ULTRA 1.0
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Preparar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Preparar Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Comprobar ZIP
+        run: |
+          ZIP_FILE="BismarMusicStudio_Android_Starter_v0.2_FUNCTIONAL(2) (1).zip"
+          test -f "$ZIP_FILE" || { echo "No se encontró el ZIP"; exit 1; }
+          mkdir proyecto
+          unzip -q "$ZIP_FILE" -d proyecto
+
+      - name: Verificar proyecto
+        run: |
+          SETTINGS=$(find proyecto -name settings.gradle.kts -print -quit)
+          test -n "$SETTINGS" || { echo "No se encontró settings.gradle.kts"; exit 1; }
+          PROJECT_DIR=$(dirname "$SETTINGS")
+          test -f "$PROJECT_DIR/app/build.gradle.kts"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+      - name: Compilar APK
+        run: |
+          cd "$PROJECT_DIR"
+          gradle --no-daemon clean assembleDebug
+
+      - name: Guardar APK
+        run: |
+          APK=$(find "$PROJECT_DIR/app/build/outputs/apk/debug" -name '*.apk' -print -quit)
+          test -n "$APK" || { echo "No se generó el APK"; exit 1; }
+          mkdir -p apk-final
+          cp "$APK" apk-final/B-Music-Studio-Ultra-1.0.apk
+
+      - name: Publicar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: B-MUSIC-STUDIO-ULTRA-1.0
+          path: apk-final/B-Music-Studio-Ultra-1.0.apk
+          if-no-files-found: error
